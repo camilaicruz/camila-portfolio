@@ -4,19 +4,20 @@
 # ============================================================
 
 title: OTV — Fire-Suppression Over-Terrain Vehicle
-tagline: An autonomous robot that crosses an obstacle course, finds the flames and puts them out.
+tagline: An autonomous robot that drives to a fire site, blows out the candles, reads the terrain with machine learning and weaves through obstacles to the finish.
 status: in progress
 dates: Aug 2026 – Dec 2026
-role: Hardware & mission subsystems
+role: Mission subsystem & run code
 team: ENES100 · "The Hottest Team" (8 students)
-tags: Arduino Mega, Mecanum drive, Flame sensor array, Ultrasonic sensing, Onshape CAD, PLA
+tags: Arduino Uno R3 / R4 WiFi, Embedded C++, Mecanum drive, L298N, Ultrasonic sensing, ESP32-CAM, Machine learning, ArUco / Vision System, Onshape CAD
 
 [summary]
-For ENES100 at the University of Maryland, our team of eight is designing and building an over-terrain vehicle (OTV) that navigates an arena autonomously — including climbing a log obstacle — and completes a fire-suppression mission, all within a $320 budget.
+For ENES100 at the University of Maryland, our team of eight designed and built an over-terrain vehicle (OTV) that drives itself across an arena. It goes to a "fire site", blows out the candles, identifies the site's topography, then gets past the obstacles and under a limbo bar into the finish zone. The final milestone is two scored runs on December 9, worth up to 120 points each.
 
-I work on the hardware and the mission subsystem. The robot runs on an Arduino Mega with four mecanum wheels driven by 12 V gearmotors. For the mission, a 5-channel flame sensor on a 3D-printed pedestal locates the candles, and blower fans with custom 3D-printed nozzles direct air to put them out. Two HC-SR04 ultrasonic sensors handle obstacle detection, and an ArUco marker lets the arena's vision system track our position.
+I own the mission subsystem and most of the run code. The OTV runs on an Arduino Uno with four mecanum wheels on two L298N drivers. All four wheels share one PWM pin, so it steers by changing wheel directions: forward, strafe or pivot. Fans with 20 cm nozzles blow out the candles. An HC-SR04 ultrasonic sensor handles obstacle detection. An ESP32-CAM runs an image classifier I trained to read the topography. An ArUco marker lets the arena's overhead Vision System track our position.
 
 [media]
+video: navigation-run.mp4 | Autonomous navigation run in the arena
 photo: cad-closeup.jpg | Full CAD: mecanum drive, Arduino Mega, battery and ArUco marker
 photo: cad-iso.jpg | Isometric view with the mission nozzles
 photo: cad-front.jpg | Front view
@@ -39,6 +40,24 @@ photo: cad-nozzle.jpg | Nozzle concept
 
 October 13: Writing the preliminary design report
 Finalizing every component, its power needs and sensing range for Milestone 3, and laying out the pin map on the Arduino Mega for motors, sensors and blowers.
+
+October 19: Milestone 4 — fabrication starts
+Ordered the parts between Oct 16 and 28: mecanum wheels, Pololu gearmotors, L298N drivers, the battery, blower fans, the ultrasonic sensor and an ESP32-CAM. We started building to fit the $320 budget, and the controller changed from the Arduino Mega to an Uno.
+
+November 4: Milestone 5 — first arena runs and teaching the camera
+The first approach was simple: drive forward for a set time and stop. I added an ultrasonic stop and a slow-down zone near the fire site. The OTV pulled to one side because every motor shares one PWM signal. Timed correction pulses made it worse, so I replaced them with a single square-up turn.
+For the topography mission I took about 51 photos per category with the ESP32-CAM. I trained a 3-class image classifier in Colab (15 epochs, 0.987 accuracy) and uploaded it to the course model server. The model's output order (0 = Top A, 1 = Top C, 2 = Top B) didn't match the library's order, so I tracked that down and wrote a lookup table to convert it.
+
+November 19: Milestone 6 — mission code
+Redesigned the approach. Driving straight in, the long nozzles knocked the front candles. Now the OTV strafes 22 cm to the side, drives up alongside the site, then strafes back in so the nozzle slides sideways over the back candles. It waits for the fans, backs up to the front candles, waits again, then backs up to leave room to turn. The square-up turn wasn't needed anymore, so the drift fix went away.
+Wheels kept stalling and the OTV went dead mid-strafe. I traced it to battery current spikes when the fans and all four motors started at once. A speed ramp on the strafe and a fully charged battery fixed it. The program also froze at the site because it waited forever for a camera answer when the camera wasn't connected. A connection check now lets the run continue.
+After a timed 90° pivot, the OTV avoids obstacles. When the ultrasonic sees something close, it strafes until clear, keeps going a bit so the body clears too, and alternates sides to stay near the middle. I also rewired around a pin conflict between the camera and the ultrasonic, and wrote step-by-step test instructions so the whole team could run each part of the mission.
+
+December 5: Navigation run & the road to Milestone 7
+The ESP32-CAM failed. A TA confirmed it was dead and there were no spares, so we can't report topography in the final runs. I kept us moving with a no-camera version of the code that still scores the navigation and candle points.
+To connect to the Vision System without the camera, we bought an Arduino UNO R4 WiFi. It never connected. The firmware and WiFi were fine, and it could see the campus networks. Reading the ENES100 library source showed why: it only lets course-registered boards onto the campus IoT network. We're borrowing a school-registered R4.
+Next is coordinate navigation using the Vision System's live X, Y and angle instead of timing. The OTV will detect which start square it's in, hold a straight heading and stop at measured positions. At each obstacle row it will scan three lanes and skip the blocked ones. It can also catch the low block the ultrasonic can't see, by noticing when its X position stops increasing. Final runs are December 9.
+video: navigation-run.mp4 | Autonomous navigation run in the arena
 
 [writeup]
 Final writeup goes here after the final performance in December: how the OTV did on the course, what we'd redesign, and photos/video of the run.
